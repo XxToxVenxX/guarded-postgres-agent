@@ -3,14 +3,24 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).parent / ".env")
+def load_environment_settings():
+    default_environment_file_path = Path.home() / ".guarded_postgres_agent" / ".env"
+    environment_file_path = Path(os.environ.get("GUARDED_AGENT_ENV_FILE", default_environment_file_path))
+    try:
+        settings_were_loaded = load_dotenv(environment_file_path)
+    except (OSError, UnicodeDecodeError) as load_error:
+        raise RuntimeError(f"Could not read {environment_file_path}: {load_error}")
+    if not settings_were_loaded:
+        print(f"No settings found at {environment_file_path}")
+
+load_environment_settings()
 
 MODEL_NAME = "gemini-3.1-flash-lite"
 MAXIMUM_OUTPUT_TOKENS = 2048
 MAXIMUM_TOOL_ROUNDS = 5
 MAXIMUM_CONNECTION_ATTEMPTS = 3
 CONNECTION_TIMEOUT_SECONDS = 5
-REQUEST_TIMEOUT_MILLISECONDS = 30000
+REQUEST_TIMEOUT_MILLISECONDS = 60000
 MAXIMUM_RESULT_ROWS = 50
 QUERY_TIMEOUT_MILLISECONDS = 5000
 MAXIMUM_CELL_CHARACTERS = 40
