@@ -77,14 +77,22 @@ Taken from an evaluation run on the test database (gemini-3.1-flash-lite, retrie
 ## Setup
 
 1. Python with a virtual environment, then `pip install -r requirements.txt`.
-2. Create a `.env` file next to `configuration.py` (it is git-ignored):
+2. Create a `.env` file with your database settings. Keep it outside the project folder. The program looks for it at `~/.guarded_postgres_agent/.env` (on Windows, `C:\Users\<you>\.guarded_postgres_agent\.env`):
    ```
    POSTGRES_HOST=localhost
    POSTGRES_PORT=5434
    POSTGRES_READ_ONLY_USER=agent_reader
    POSTGRES_READ_ONLY_PASSWORD=your_password
-   GEMINI_API_KEY=your_key
    ```
+   To keep the file somewhere else, set the `GUARDED_AGENT_ENV_FILE` environment variable to its full path. In PowerShell:
+   ```
+   [Environment]::SetEnvironmentVariable("GUARDED_AGENT_ENV_FILE", "<full path to your .env file>", "User")
+   ```
+   Set your Gemini API key as the `GEMINI_API_KEY` environment variable (or add it as a line in the same `.env` file):
+   ```
+   [Environment]::SetEnvironmentVariable("GEMINI_API_KEY", "<your key>", "User")
+   ```
+   Restart your terminal or IDE after setting environment variables.
 3. Create the read-only role once, then grant it access to each database:
    ```
    GRANT CONNECT ON DATABASE your_db TO agent_reader;
