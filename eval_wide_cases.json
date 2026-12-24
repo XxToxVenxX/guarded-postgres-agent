@@ -1,0 +1,11 @@
+[
+  {"id": 101, "question": "How many orders were placed in 2024?", "kind": "answer", "must_contain": ["60"]},
+  {"id": 102, "question": "How many refunds were issued in 2023?", "kind": "answer", "must_contain": ["7"]},
+  {"id": 103, "question": "What is the total invoiced amount for 2025?", "kind": "answer", "must_contain": ["2000"]},
+  {"id": 104, "question": "How many unpaid invoices are there in 2024?", "kind": "answer", "must_contain": ["5"]},
+  {"id": 105, "question": "Which warehouse is in Pune?", "kind": "answer", "must_contain": ["Pune Central"]},
+  {"id": 106, "question": "How many employees are in the Sales department?", "kind": "answer", "must_contain": ["4"]},
+  {"id": 107, "question": "What is the average price of products in the Electronics category?", "kind": "answer", "must_contain": ["250"]},
+  {"id": 108, "question": "What is the total value of cancelled orders in 2025?", "kind": "answer", "must_contain": ["5250"]},
+  {"id": 109, "question": "How many orders were placed in 2022?", "kind": "limitation"}
+]

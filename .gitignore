@@ -1,0 +1,7 @@
+.env
+.venv/
+.idea/
+__pycache__/
+*.pyc
+evaluation_reports/
+.schema_cache/
