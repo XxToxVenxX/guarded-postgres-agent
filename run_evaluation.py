@@ -18,6 +18,7 @@ from connection_manager import obtain_working_connection
 from custom_errors import DailyQuotaExhaustedError
 from evaluation_scoring import score_case
 from query_approval import set_query_approval_function
+from query_log import clear_executed_queries, read_executed_queries
 from session_state import remember_last_database_name
 
 CASES_FILE_PATH = Path(__file__).parent / "eval_cases.json"
@@ -103,6 +104,7 @@ def run_question_capturing_output(conversation_runner, question_text, conversati
 def run_single_case(conversation_runner, case):
     remember_last_database_name(evaluation_settings["database_name"])
     recorded_queries.clear()
+    clear_executed_queries()
     gemini_client.retry_events.clear()
     call_counter["gemini_calls"] = 0
     call_counter["embedding_calls"] = 0
@@ -127,7 +129,7 @@ def run_single_case(conversation_runner, case):
     if error_status:
         status, reason = "ERROR", answer_text
     else:
-        passed, reason = score_case(case, answer_text, list(recorded_queries))
+        passed, reason = score_case(case, answer_text, read_executed_queries())
         status = "PASS" if passed else "FAIL"
     return {
         "id": case["id"],
@@ -137,6 +139,7 @@ def run_single_case(conversation_runner, case):
         "reason": reason,
         "answer": answer_text,
         "queries": list(recorded_queries),
+        "executed_queries": read_executed_queries(),
         "tools_used": STEP_LINE_PATTERN.findall(captured_text),
         "gemini_calls": call_counter["gemini_calls"],
         "embedding_calls": call_counter["embedding_calls"],
@@ -189,7 +192,7 @@ def print_failures(results):
         print(f"\nCase {result['id']} {result['status']}: {result['question']}")
         print(f"  reason: {result['reason'][:200]}")
         print(f"  answer: {result['answer'][:300]}")
-        for query_text in result["queries"]:
+        for query_text in result["executed_queries"]:
             print(f"  sql:    {query_text[:200]}")
 
 

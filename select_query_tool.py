@@ -4,6 +4,7 @@ from psycopg2 import errors as postgres_errors
 from configuration import MAXIMUM_CELL_CHARACTERS, MAXIMUM_RESULT_ROWS, QUERY_TIMEOUT_MILLISECONDS
 from connection_manager import run_with_database_connection
 from query_guard import validate_select_query
+from query_log import record_executed_query
 from session_state import remember_last_database_name
 from table_description_tool import resolve_database_name_for_description
 
@@ -48,6 +49,7 @@ def build_query_runner(validated_query):
             with database_connection.cursor() as settings_cursor:
                 settings_cursor.execute(f"SET statement_timeout = {int(QUERY_TIMEOUT_MILLISECONDS)}")
             query_cursor = database_connection.cursor(name=QUERY_CURSOR_NAME)
+            record_executed_query(validated_query)
             query_cursor.execute(validated_query)
             fetched_rows = query_cursor.fetchmany(MAXIMUM_RESULT_ROWS + 1)
             column_names = [column_description[0] for column_description in (query_cursor.description or [])]
