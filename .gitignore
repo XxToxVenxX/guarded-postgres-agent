@@ -6,3 +6,4 @@ __pycache__/
 evaluation_reports/
 .schema_cache/
 logs/
+.claude/
