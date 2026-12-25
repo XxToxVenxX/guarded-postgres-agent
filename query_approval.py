@@ -1,6 +1,9 @@
 import textwrap
 
+from logging_setup import get_logger
+
 APPROVAL_PROMPT_TEXT = "\nRun this query? (y/n): "
+approval_logger = get_logger("query_approval")
 
 
 def ask_user_to_confirm_query(validated_query):
@@ -23,4 +26,6 @@ def set_query_approval_function(new_approval_function):
 
 
 def request_query_approval(validated_query):
-    return approval_function(validated_query)
+    was_approved = approval_function(validated_query)
+    approval_logger.info("query %s", "approved" if was_approved else "not approved")
+    return was_approved

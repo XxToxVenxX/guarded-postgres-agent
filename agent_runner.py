@@ -23,7 +23,7 @@ from configuration import (
 )
 from decline_tool import build_decline_tool_definition, execute_decline_tool
 from gemini_client import send_request_with_retries
-from logging_setup import get_logger
+from logging_setup import get_logger, shorten_for_log
 from schema_retrieval import retrieve_relevant_cards
 from session_state import read_last_database_name
 from table_description_tool import build_describe_table_tool_definition, execute_describe_table_tool
@@ -256,6 +256,7 @@ def build_truncation_suffix(evidence_texts):
 
 def build_terminal_result(terminal_call, evidence_texts, user_question):
     if terminal_call.name == "decline_unsupported_request":
+        agent_logger.info("finished: declined as unsupported")
         return execute_decline_tool({})
     terminal_arguments = dict(terminal_call.args or {})
     answer_text = str(terminal_arguments.get("answer", "")).strip()
@@ -267,6 +268,8 @@ def build_terminal_result(terminal_call, evidence_texts, user_question):
     if unverified_numbers:
         agent_logger.warning("answer has unverified numbers: %s", ", ".join(unverified_numbers))
         answer_text += f"\n\nWarning: these numbers were not found in the query results: {', '.join(unverified_numbers)}."
+    has_limitation = terminal_arguments.get("answers_exact_question") is False
+    agent_logger.info("finished: %s", "answered with a limitation note" if has_limitation else "answered")
     return answer_text + build_limitation_suffix(terminal_arguments) + build_truncation_suffix(evidence_texts)
 
 
@@ -278,6 +281,9 @@ def build_response_parts(requested_function_calls, step_number, user_question, e
     response_parts = []
     for function_call in requested_function_calls:
         print_agent_step(step_number, function_call)
+        agent_logger.info(
+            "step %s: tool %s %s", step_number, function_call.name, shorten_for_log(dict(function_call.args or {}))
+        )
         response_parts.append(build_function_response_part(function_call, user_question, evidence_texts))
     return response_parts
 
@@ -319,6 +325,7 @@ def build_missing_claim_verification_part(terminal_call, evidence_texts):
 
 
 def run_agent_conversation(user_question, conversation_history=None):
+    agent_logger.info("question: %s", shorten_for_log(user_question))
     schema_search_text = build_schema_search_text(user_question)
     conversation_contents = build_starting_contents(user_question, conversation_history, schema_search_text)
     evidence_texts = build_history_evidence(conversation_history) + ([schema_search_text] if schema_search_text else [])
@@ -328,6 +335,7 @@ def run_agent_conversation(user_question, conversation_history=None):
         model_response = request_agent_response(conversation_contents)
         requested_function_calls = model_response.function_calls
         if not requested_function_calls:
+            agent_logger.info("finished: declined, the model called no tool")
             return UNSUPPORTED_REQUEST_MESSAGE
         terminal_call = find_terminal_call(requested_function_calls)
         if terminal_call is not None:
@@ -339,6 +347,7 @@ def run_agent_conversation(user_question, conversation_history=None):
                 if verification_part is not None:
                     if SHOW_AGENT_STEPS:
                         print(f"\n[step {step_number}] checking the full table list before saying something is missing")
+                    agent_logger.info("step %s: checking the full table list before accepting the answer", step_number)
                     conversation_contents.append(model_response.candidates[0].content)
                     conversation_contents.append(types.Content(role="user", parts=[verification_part]))
                     continue
@@ -348,6 +357,7 @@ def run_agent_conversation(user_question, conversation_history=None):
         try:
             response_parts = build_response_parts(requested_function_calls, step_number, user_question, evidence_texts)
         except QueryDeclinedByUserError as declined_error:
+            agent_logger.info("finished: cancelled, the query was not approved")
             return str(declined_error)
         conversation_contents.append(types.Content(role="user", parts=response_parts))
     raise RuntimeError(f"Stopped after {MAXIMUM_AGENT_STEPS} steps without a final answer.")

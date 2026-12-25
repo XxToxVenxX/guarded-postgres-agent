@@ -57,6 +57,7 @@ def answer_question_safely(conversation_runner, user_question, conversation_hist
         answer_text = conversation_runner(user_question, conversation_history)
         return answer_text, answer_text != UNSUPPORTED_REQUEST_MESSAGE
     except KeyboardInterrupt:
+        main_logger.info("request cancelled by the user")
         return "Request cancelled.", False
     except RuntimeError as readable_error:
         main_logger.error("question failed: %r", str(readable_error))
@@ -76,15 +77,19 @@ def run_chat_session():
     print(build_startup_notice())
     print("Ask about your databases. Press Enter on an empty line to quit.")
     conversation_history = []
+    main_logger.info("chat session started")
     while True:
         user_question = read_user_question()
         if not user_question:
+            main_logger.info("chat session ended")
             break
         if user_question.lower() == REFRESH_SCHEMA_COMMAND:
+            main_logger.info("schema refresh requested")
             print(f"\n{refresh_schema_cards()}")
             continue
         if user_question.lower() == NEW_CONVERSATION_COMMAND:
             conversation_history.clear()
+            main_logger.info("new conversation started")
             print("\nStarted a new conversation.")
             continue
         answer_text, should_remember_turn = answer_question_safely(conversation_runner, user_question, conversation_history)

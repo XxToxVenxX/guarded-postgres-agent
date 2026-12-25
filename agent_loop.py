@@ -8,7 +8,7 @@ from gemini_client import send_request_with_retries
 from select_query_tool import build_run_select_query_tool_definition, execute_run_select_query_tool
 from table_description_tool import build_describe_table_tool_definition, execute_describe_table_tool
 from table_listing_tool import build_list_tables_tool_definition, execute_list_tables_tool
-from logging_setup import get_logger
+from logging_setup import get_logger, shorten_for_log
 
 router_logger = get_logger("agent_loop")
 
@@ -134,9 +134,16 @@ def build_tool_result_block(function_call, user_question):
 
 
 def run_tool_calling_conversation(user_question, ignored_conversation_history=None):
+    router_logger.info("question: %s", shorten_for_log(user_question))
     conversation_contents = [types.Content(role="user", parts=[types.Part(text=user_question)])]
     model_response = request_model_response(conversation_contents)
     requested_function_calls = model_response.function_calls
     if not requested_function_calls:
+        router_logger.info("finished: declined, the model called no tool")
         return UNSUPPORTED_REQUEST_MESSAGE
-    return "\n\n".join(build_tool_result_block(function_call, user_question) for function_call in requested_function_calls)
+    result_blocks = []
+    for function_call in requested_function_calls:
+        router_logger.info("tool %s %s", function_call.name, shorten_for_log(dict(function_call.args or {})))
+        result_blocks.append(build_tool_result_block(function_call, user_question))
+    router_logger.info("finished: answered")
+    return "\n\n".join(result_blocks)

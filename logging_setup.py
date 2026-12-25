@@ -8,6 +8,7 @@ from configuration import (
     LOG_FILE_MAXIMUM_BYTES,
     LOG_FILE_NAME,
     LOG_LEVEL_NAME,
+    LOG_VALUE_MAXIMUM_CHARACTERS,
 )
 
 BASE_LOGGER_NAME = "guarded_agent"
@@ -21,6 +22,13 @@ base_logger.propagate = False
 
 def get_logger(module_name):
     return base_logger.getChild(module_name)
+
+
+def shorten_for_log(value):
+    value_text = repr(value)
+    if len(value_text) > LOG_VALUE_MAXIMUM_CHARACTERS:
+        return value_text[: LOG_VALUE_MAXIMUM_CHARACTERS - 3] + "..."
+    return value_text
 
 
 def build_log_file_handler(log_directory):

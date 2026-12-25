@@ -175,6 +175,7 @@ def run_all_cases(conversation_runner, cases, pause_seconds):
         for case_position, case in enumerate(cases, start=1):
             result = run_single_case(conversation_runner, case)
             results.append(result)
+            evaluation_logger.info("case %s finished: %s", result["id"], result["status"])
             print_case_progress(case_position, len(cases), result)
             if case_position < len(cases):
                 time.sleep(pause_seconds)
@@ -264,6 +265,7 @@ def run_evaluation():
     set_query_approval_function(approve_and_record_query)
     timeout_seconds = gemini_client.REQUEST_TIMEOUT_MILLISECONDS / 1000
     print(f"Running {len(cases)} cases in {arguments.mode} mode with model {arguments.model}, schema retrieval {arguments.retrieval}, request timeout {timeout_seconds:g} s\n")
+    evaluation_logger.info("evaluation started with %s cases, queries are approved automatically", len(cases))
     results = run_all_cases(choose_conversation_runner(arguments.mode), cases, arguments.pause)
     print_summary(results)
     try:
