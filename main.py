@@ -4,6 +4,7 @@ from configuration import (
     MAXIMUM_ROWS_SENT_TO_MODEL,
     UNSUPPORTED_REQUEST_MESSAGE,
 )
+from logging_setup import setup_logging
 
 NEW_CONVERSATION_COMMAND = "/new"
 REFRESH_SCHEMA_COMMAND = "/refresh"
@@ -85,4 +86,5 @@ def run_chat_session():
 
 
 if __name__ == "__main__":
+    setup_logging()
     run_chat_session()

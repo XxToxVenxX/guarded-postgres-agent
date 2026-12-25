@@ -17,6 +17,7 @@ from configuration import EVALUATION_DATABASE_NAME, EVALUATION_SECONDS_BETWEEN_Q
 from connection_manager import obtain_working_connection
 from custom_errors import DailyQuotaExhaustedError
 from evaluation_scoring import score_case
+from logging_setup import setup_logging
 from query_approval import set_query_approval_function
 from query_log import clear_executed_queries, read_executed_queries
 from session_state import remember_last_database_name
@@ -240,6 +241,7 @@ def parse_arguments():
 
 def run_evaluation():
     arguments = parse_arguments()
+    setup_logging()
     try:
         evaluation_settings["database_name"] = arguments.database
         evaluation_settings["cases_file_path"] = Path(__file__).parent / arguments.cases
