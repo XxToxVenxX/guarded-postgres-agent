@@ -15,7 +15,10 @@ from configuration import (
 )
 from connection_manager import validate_database_name
 from gemini_client import send_embedding_request_with_retries
+from logging_setup import get_logger
 from schema_cards import build_schema_cards
+
+retrieval_logger = get_logger("schema_retrieval")
 
 SCHEMA_CACHE_DIRECTORY = Path(__file__).parent / SCHEMA_CACHE_DIRECTORY_NAME
 DOCUMENT_TASK_TYPE = "RETRIEVAL_DOCUMENT"
@@ -29,7 +32,10 @@ def build_cache_file_path(validated_database_name):
 def read_cache_payload(cache_file_path):
     try:
         return json.loads(cache_file_path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+    except FileNotFoundError:
+        return None
+    except (json.JSONDecodeError, OSError) as read_error:
+        retrieval_logger.warning("could not read schema cache %s: %r", cache_file_path.name, str(read_error))
         return None
 
 
@@ -38,7 +44,8 @@ def write_cache_payload(cache_file_path, cache_payload):
         cache_file_path.parent.mkdir(exist_ok=True)
         cache_file_path.write_text(json.dumps(cache_payload), encoding="utf-8")
         return True
-    except OSError:
+    except OSError as write_error:
+        retrieval_logger.warning("could not write schema cache %s: %r", cache_file_path.name, str(write_error))
         return False
 
 

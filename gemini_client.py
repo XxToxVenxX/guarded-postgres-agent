@@ -6,6 +6,7 @@ from google.genai import errors, types
 
 from configuration import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL_NAME, MODEL_NAME, REQUEST_TIMEOUT_MILLISECONDS
 from custom_errors import DailyQuotaExhaustedError
+from logging_setup import get_logger
 
 RETRYABLE_STATUS_CODES = (429, 500, 503, 504)
 DAILY_QUOTA_PHRASES = ("per day", "perday")
@@ -13,6 +14,7 @@ MAXIMUM_REQUEST_ATTEMPTS = 3
 SECONDS_TO_WAIT_PER_ATTEMPT = 15
 
 retry_events = []
+gemini_logger = get_logger("gemini_client")
 
 
 def create_gemini_client():
@@ -31,6 +33,7 @@ client = create_gemini_client()
 def wait_before_retrying(attempt_number, status_code):
     wait_seconds = SECONDS_TO_WAIT_PER_ATTEMPT * attempt_number
     retry_events.append({"status_code": status_code, "wait_seconds": wait_seconds})
+    gemini_logger.warning("HTTP %s, retrying in %s seconds", status_code, wait_seconds)
     print(f"Gemini is busy or rate limited. Waiting {wait_seconds} seconds before retrying...")
     time.sleep(wait_seconds)
 
@@ -59,6 +62,7 @@ def run_request_with_retries(send_request, model_name_for_messages):
         except errors.APIError as api_error:
             last_api_error = api_error
             if is_daily_quota_exhausted(api_error):
+                gemini_logger.error("daily quota used up for %s", model_name_for_messages)
                 raise DailyQuotaExhaustedError(
                     f"The daily free-tier quota for {model_name_for_messages} is used up. "
                     "Try again after it resets, or use a different model."
@@ -68,7 +72,15 @@ def run_request_with_retries(send_request, model_name_for_messages):
                 break
             wait_before_retrying(attempt_number, api_error.code)
         except Exception as unexpected_error:
+            gemini_logger.error(
+                "request to %s failed with %s: %r",
+                model_name_for_messages, type(unexpected_error).__name__, str(unexpected_error),
+            )
             raise RuntimeError(build_readable_network_error_message(unexpected_error)) from unexpected_error
+    gemini_logger.error(
+        "request to %s failed with HTTP %s: %r",
+        model_name_for_messages, last_api_error.code, str(last_api_error.message),
+    )
     raise RuntimeError(
         f"Gemini request failed (HTTP {last_api_error.code}): {last_api_error.message}"
     ) from last_api_error

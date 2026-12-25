@@ -17,9 +17,11 @@ from custom_errors import (
     UserCancelledError,
 )
 
+from logging_setup import get_logger
 from session_state import read_last_database_name
 
 connection_settings_remembered_this_session = {}
+connection_logger = get_logger("connection_manager")
 
 
 def validate_database_name(database_name):
@@ -66,6 +68,7 @@ def find_default_server_settings_for_database(database_name):
     try:
         matching_database_name = find_matching_database_name_on_default_server(database_name)
     except DatabaseConnectionFailedError as server_check_error:
+        connection_logger.warning("could not check the default server: %r", str(server_check_error))
         print(f"\nCould not check the default server: {server_check_error}")
         return None
     if matching_database_name is None:
@@ -166,6 +169,9 @@ def open_database_connection_with_settings(connection_settings):
         return psycopg2.connect(**connection_settings, connect_timeout=CONNECTION_TIMEOUT_SECONDS)
     except psycopg2.OperationalError as database_error:
         readable_message, is_authentication_failure = build_readable_connection_error(database_error)
+        connection_logger.error(
+            "connection to database %r failed: %r", connection_settings.get("dbname"), readable_message
+        )
         raise DatabaseConnectionFailedError(readable_message, is_authentication_failure) from database_error
 
 

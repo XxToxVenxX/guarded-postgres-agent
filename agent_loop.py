@@ -8,6 +8,9 @@ from gemini_client import send_request_with_retries
 from select_query_tool import build_run_select_query_tool_definition, execute_run_select_query_tool
 from table_description_tool import build_describe_table_tool_definition, execute_describe_table_tool
 from table_listing_tool import build_list_tables_tool_definition, execute_list_tables_tool
+from logging_setup import get_logger
+
+router_logger = get_logger("agent_loop")
 
 ROUTER_SYSTEM_INSTRUCTION = (
     "You are a request router for a PostgreSQL inspection program. Never answer in text. "
@@ -124,6 +127,9 @@ def build_tool_result_block(function_call, user_question):
     except MissingDatabaseContextError as missing_context_error:
         return str(missing_context_error)
     except Exception as tool_error:
+        router_logger.warning(
+            "tool %s failed with %s: %r", function_call.name, type(tool_error).__name__, str(tool_error)
+        )
         return f"Could not complete the request: {tool_error}"
 
 

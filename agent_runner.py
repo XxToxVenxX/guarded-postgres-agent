@@ -23,11 +23,14 @@ from configuration import (
 )
 from decline_tool import build_decline_tool_definition, execute_decline_tool
 from gemini_client import send_request_with_retries
+from logging_setup import get_logger
 from schema_retrieval import retrieve_relevant_cards
 from session_state import read_last_database_name
 from table_description_tool import build_describe_table_tool_definition, execute_describe_table_tool
 from table_listing_tool import build_list_tables_tool_definition, execute_list_tables_tool
 from custom_errors import QueryDeclinedByUserError
+
+agent_logger = get_logger("agent_runner")
 
 TERMINAL_TOOL_NAMES = ("final_answer", "decline_unsupported_request")
 SCHEMA_CHECK_TOOL_NAMES = frozenset(("list_tables", "describe_table"))
@@ -122,6 +125,7 @@ def build_schema_search_text(user_question):
     try:
         ranked_cards = retrieve_relevant_cards(remembered_database_name, user_question)
     except Exception as search_error:
+        agent_logger.warning("schema search skipped: %r", str(search_error))
         if SHOW_AGENT_STEPS:
             print(f"\n[schema search skipped: {search_error}]")
         return ""
@@ -186,6 +190,9 @@ def build_function_response_part(function_call, user_question, evidence_texts):
     except QueryDeclinedByUserError:
         raise
     except Exception as tool_error:
+        agent_logger.warning(
+            "tool %s failed with %s: %r", function_call.name, type(tool_error).__name__, str(tool_error)
+        )
         response_payload = {"error": str(tool_error)}
     return types.Part(
         function_response=types.FunctionResponse(
@@ -258,6 +265,7 @@ def build_terminal_result(terminal_call, evidence_texts, user_question):
     evidence_text = "\n".join(evidence_texts + [user_question])
     unverified_numbers = find_unverified_numbers(answer_text, evidence_text)
     if unverified_numbers:
+        agent_logger.warning("answer has unverified numbers: %s", ", ".join(unverified_numbers))
         answer_text += f"\n\nWarning: these numbers were not found in the query results: {', '.join(unverified_numbers)}."
     return answer_text + build_limitation_suffix(terminal_arguments) + build_truncation_suffix(evidence_texts)
 
@@ -290,7 +298,8 @@ def build_missing_claim_verification_part(terminal_call, evidence_texts):
         return None
     try:
         table_list_text = execute_list_tables_tool({"database_name": remembered_database_name})
-    except Exception:
+    except Exception as list_error:
+        agent_logger.warning("missing-claim check skipped: %r", str(list_error))
         return None
     evidence_texts.append(table_list_text)
     return types.Part(

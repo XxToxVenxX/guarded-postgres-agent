@@ -14,9 +14,12 @@ from configuration import (
     SAMPLED_VALUES_ALLOWED_DATABASES,
 )
 from connection_manager import run_with_database_connection, validate_database_name
+from logging_setup import get_logger
 from table_description_tool import COLUMN_DESCRIPTION_QUERY, group_column_rows_by_table
 
 TEXT_COLUMN_DATA_TYPES = ("character varying", "text", "character")
+cards_logger = get_logger("schema_cards")
+
 SAFE_SAMPLE_VALUE_PATTERN = re.compile(rf"^[A-Za-z0-9 _\-./]{{1,{MAXIMUM_SAMPLE_VALUE_CHARACTERS}}}$")
 ALL_COLUMNS_QUERY = COLUMN_DESCRIPTION_QUERY.replace(
     "      AND lower(c.table_name) = lower(%s)\n      AND (%s IS NULL OR lower(c.table_schema) = lower(%s))\n", ""
@@ -63,7 +66,10 @@ def fetch_value_counts(database_connection, schema_name, table_name, column_name
         with database_connection.cursor() as query_cursor:
             query_cursor.execute(build_value_count_query(schema_name, table_name, column_name))
             return query_cursor.fetchall()
-    except psycopg2.Error:
+    except psycopg2.Error as sampling_error:
+        cards_logger.warning(
+            "could not sample %s.%s.%s: %s", schema_name, table_name, column_name, type(sampling_error).__name__
+        )
         return None
 
 

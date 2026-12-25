@@ -17,10 +17,12 @@ from configuration import EVALUATION_DATABASE_NAME, EVALUATION_SECONDS_BETWEEN_Q
 from connection_manager import obtain_working_connection
 from custom_errors import DailyQuotaExhaustedError
 from evaluation_scoring import score_case
-from logging_setup import setup_logging
+from logging_setup import get_logger, setup_logging
 from query_approval import set_query_approval_function
 from query_log import clear_executed_queries, read_executed_queries
 from session_state import remember_last_database_name
+
+evaluation_logger = get_logger("run_evaluation")
 
 CASES_FILE_PATH = Path(__file__).parent / "eval_cases.json"
 REPORTS_DIRECTORY = Path(__file__).parent / "evaluation_reports"
@@ -99,6 +101,7 @@ def run_question_capturing_output(conversation_runner, question_text, conversati
     except (KeyboardInterrupt, DailyQuotaExhaustedError):
         raise
     except Exception as run_error:
+        evaluation_logger.error("question failed: %r", str(run_error))
         return str(run_error), "ERROR", captured_output.getvalue()
 
 
@@ -178,6 +181,7 @@ def run_all_cases(conversation_runner, cases, pause_seconds):
     except KeyboardInterrupt:
         print("\nStopped early. Scoring the questions completed so far.")
     except DailyQuotaExhaustedError as quota_error:
+        evaluation_logger.error("evaluation stopped early: %r", str(quota_error))
         print(f"\n{quota_error}\nStopped early. Scoring the questions completed so far.")
     return results
 
@@ -253,6 +257,7 @@ def run_evaluation():
             gemini_client.client = gemini_client.create_gemini_client()
         check_evaluation_database_is_reachable()
     except RuntimeError as setup_error:
+        evaluation_logger.error("setup failed: %r", str(setup_error))
         print(setup_error)
         return
     install_call_counter()

@@ -4,7 +4,9 @@ from configuration import (
     MAXIMUM_ROWS_SENT_TO_MODEL,
     UNSUPPORTED_REQUEST_MESSAGE,
 )
-from logging_setup import setup_logging
+from logging_setup import get_logger, setup_logging
+
+main_logger = get_logger("main")
 
 NEW_CONVERSATION_COMMAND = "/new"
 REFRESH_SCHEMA_COMMAND = "/refresh"
@@ -28,6 +30,7 @@ def refresh_schema_cards():
     try:
         refreshed_cards = load_cards_with_vectors(remembered_database_name, force_refresh=True)
     except Exception as refresh_error:
+        main_logger.error("schema refresh failed: %r", str(refresh_error))
         return f"Could not refresh the schema cards: {refresh_error}"
     return f"Refreshed {len(refreshed_cards)} schema cards for '{remembered_database_name}'."
 
@@ -56,13 +59,18 @@ def answer_question_safely(conversation_runner, user_question, conversation_hist
     except KeyboardInterrupt:
         return "Request cancelled.", False
     except RuntimeError as readable_error:
+        main_logger.error("question failed: %r", str(readable_error))
         return str(readable_error), False
+    except Exception:
+        main_logger.exception("unexpected error")
+        raise
 
 
 def run_chat_session():
     try:
         conversation_runner = choose_conversation_runner()
     except RuntimeError as startup_error:
+        main_logger.error("startup failed: %r", str(startup_error))
         print(startup_error)
         return
     print(build_startup_notice())
