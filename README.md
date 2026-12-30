@@ -102,6 +102,30 @@ Taken from an evaluation run on the test database (gemini-3.1-flash-lite, retrie
    Repeat the last two lines for every other schema. A new database needs these grants before the agent can see its tables.
 4. Run `python main.py` (use a real terminal; password prompts need one).
 
+## Test databases
+
+Run these as a PostgreSQL administrator, in pgAdmin's Query Tool or `psql`.
+
+1. Create the read-only role once, using the password from your `.env` file:
+   ```
+   CREATE ROLE agent_reader LOGIN PASSWORD 'your_password';
+   ```
+2. Create three empty databases, one statement at a time:
+   ```
+   CREATE DATABASE eval_shop_db;
+   CREATE DATABASE eval_wide_db;
+   CREATE DATABASE multi_schema_test_db;
+   ```
+3. Connect to each database and run its files in this order. The seed files include the grants.
+
+| Database | Build | Check |
+|---|---|---|
+| `eval_shop_db` | `eval_shop_db_seed.sql`, then `eval_seed_harder_cases.sql` | `eval_shop_db_verify.sql`, `eval_verify_harder_cases.sql` |
+| `eval_wide_db` | `eval_wide_db_seed.sql` | `eval_wide_db_verify.sql` |
+| `multi_schema_test_db` | `multi_schema_test_db_seed.sql` | `multi_schema_test_db_verify.sql` |
+
+Every row from the `eval_shop_db_verify.sql` and `multi_schema_test_db_verify.sql` checks should say `OK`.
+
 ## Using it
 
 Name a database first, for example `eval_shop_db`, then ask questions. Commands: `/new` forgets earlier questions, `/refresh` reloads table details after a schema change. Press Enter on an empty line to quit.
@@ -116,7 +140,7 @@ python run_evaluation.py --database eval_wide_db --cases eval_wide_cases.json
 python run_evaluation.py --model <model name> --timeout 120
 ```
 
-`eval_seed_harder_cases.sql` and `eval_wide_db_seed.sql` build the test data; the matching `*_verify.sql` files check it. Reports are saved in `evaluation_reports/`.
+See [Test databases](#test-databases) to build the data these cases expect. Reports are saved in `evaluation_reports/`.
 
 Results so far (gemini-3.5-flash-lite for the first 30 cases, gemini-3.1-flash-lite for the rest): after fixing the failures they exposed, every case passes. Fixes were made against these same cases, so this is a regression set and not proof of general accuracy. Schema retrieval cut chat calls per question from 5.5 to 2.4 on the 4-table database and from 4.3 to 1.9 on a 25-table database, with the same pass rate. Ten to thirty cases per run is a small sample.
 
